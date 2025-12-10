@@ -31,6 +31,7 @@ const loginSchema = z.object({
 
 const LoginForm = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [hasNavigated, setHasNavigated] = useState(false); // Prevent double navigation
 
   const {
     handleSubmit,
@@ -51,26 +52,61 @@ const LoginForm = () => {
   const handleFormSubmit = async (data) => {
     try {
       setIsLoading(true);
-      // Call the login API with only email
-      const response = await axiosInstance.post("/auth/login", { email: data.email });
-      console.log("Login successful:", response.data);
-      setUser(response.data);
-
-      // Save token to localStorage and redirect to home page
-      localStorage.setItem("userdata", JSON.stringify(response.data));
-      if (response.data?.user?.sessionId) {
-        localStorage.setItem('sessionid-bella', response.data.user.sessionId);
-      }
-      if (response.data?.token) {
-        setInstanceToken(response.data.token);
-      }
       
-      // Redirect to home page
-      navigate("/");
+      // Call login API with email
+      console.log("Logging in with email:", data.email);
+      const response = await axiosInstance.post("/auth/login", { email: data.email });
+      console.log("Login response:", response);
+      
+      // If we get here, the API call was successful (no error thrown)
+      // Handle response data - axios interceptor may return data directly or nested
+      const responseData = response?.data || response;
+      
+      if (responseData) {
+        console.log("Login successful, response data:", responseData);
+        
+        // Save user data
+        setUser(responseData);
+        localStorage.setItem("userdata", JSON.stringify(responseData));
+        
+        // Save sessionId if available (check multiple possible locations)
+        const sessionId = responseData?.sessionId || responseData?.user?.sessionId || responseData?.data?.sessionId;
+        if (sessionId) {
+          localStorage.setItem('sessionid-bella', sessionId);
+        }
+        
+        // Save and set token if available (check multiple possible locations)
+        const token = responseData?.token || responseData?.data?.token;
+        if (token) {
+          setInstanceToken(token);
+        }
+        
+        // Automatically accept disclaimer for logged-in users
+        localStorage.setItem('disclaimer-accepted', 'true');
+        
+        // Show success message
+        toast.success("Login successful!");
+        
+        // Prevent double navigation - only navigate once
+        if (!hasNavigated) {
+          setHasNavigated(true);
+          // Use replace: true to prevent adding to history and avoid double redirects
+          navigate("/", { replace: true });
+        }
+      } else {
+        // Response received but no data
+        console.log("Login response received but no data");
+        toast.error("Invalid response from server. Please try again.");
+      }
     } catch (error) {
       console.error("Login failed:", error.response?.data || error.message);
-      console.log({ error });
-      toast.error(error.response?.data?.message || error.message || "Login failed");
+      
+      // Reset navigation guard on error
+      setHasNavigated(false);
+      
+      // Handle errors
+      const errorMessage = error.response?.data?.message || error.message || "Login failed. Please try again.";
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

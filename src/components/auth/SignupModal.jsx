@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { cn, getLocalStorage } from '../../lib/utils'
-import { axiosInstance } from '../../lib/axios'
+import { axiosInstance, setInstanceToken } from '../../lib/axios'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../AuthContext'
@@ -53,6 +53,9 @@ const SignupModal = ({ isOpen, onClose }) => {
         JSON.stringify(userdata ? { ...userdata, user: { ...userdata.user, isPremium: true } } : response.data),
       )
       if (response.data.sessionId) localStorage.setItem('sessionid-bella', response.data.sessionId)
+      if (response.data?.token) {
+        setInstanceToken(response.data.token)
+      }
       
       toast.success('Signup successful!')
       reset()
@@ -60,7 +63,33 @@ const SignupModal = ({ isOpen, onClose }) => {
       navigate('/')
     } catch (error) {
       console.error('Signup failed:', error.response?.data || error.message)
-      toast.error(error.response?.data?.message || error.message || 'Signup failed')
+      
+      // Check if user already exists (email already registered)
+      const errorMessage = error.response?.data?.message || error.message || ''
+      const isEmailExists = 
+        errorMessage.toLowerCase().includes('email already exists') ||
+        errorMessage.toLowerCase().includes('user already exists') ||
+        errorMessage.toLowerCase().includes('already registered')
+      
+      if (isEmailExists) {
+        // User is already registered, show alert and redirect to home page
+        reset()
+        onClose()
+        toast.warning('You Are registered User, Please Login', {
+          autoClose: 2000
+        })
+        // Navigate to home page after showing the toast
+        setTimeout(() => {
+          navigate('/')
+          // Fallback: use window.location if navigate doesn't work
+          if (window.location.pathname !== '/') {
+            window.location.href = '/'
+          }
+        }, 2000)
+      } else {
+        // Other errors
+        toast.error(errorMessage || 'Signup failed')
+      }
     } finally {
       setIsLoading(false)
     }

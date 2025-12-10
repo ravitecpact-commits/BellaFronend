@@ -13,7 +13,7 @@ import { axiosInstance, setInstanceToken } from '../../../lib/axios'
 import Spin from '../../ui/spin'
 import { v4 as uuidv4 } from 'uuid'
 import { toast } from 'react-toastify'
-import { GenderFemale, GenderMale } from '@phosphor-icons/react'
+import { GenderFemale, GenderMale, X } from '@phosphor-icons/react'
 import { cn } from '../../../lib/utils'
 import { useAuth } from '../../../AuthContext'
 import { useTour } from '../../tour/TourProvider'
@@ -33,7 +33,10 @@ const schema = z.object({
   // recaptchaToken: z.string().min(1, 'Please, verify you are not a robot'),
 })
 
-const RegisterUser = ({ onRegister }) => {
+const RegisterUser = ({ onRegister, onClose }) => {
+  // Early return if onClose is not provided (safety check)
+  if (!onClose) return null
+  
   const [selectedGender, setSelectedGender] = useState(null)
   const navigate = useNavigate()
 
@@ -83,9 +86,10 @@ const RegisterUser = ({ onRegister }) => {
   const onSubmit = async (data) => {
     // Check if user is already registered before submitting
     const existingUserData = getLocalStorage('userdata')
-    if (existingUserData && existingUserData.user) {
-      // User is already registered, just navigate to next page
+    if (existingUserData && existingUserData.user && existingUserData.token) {
+      // User is already registered and has valid token, navigate to home page
       onRegister()
+      navigate('/')
       return
     }
 
@@ -94,8 +98,27 @@ const RegisterUser = ({ onRegister }) => {
       const res = await getUser(data)
       // Axios interceptor returns response.data directly, so res is already the data object
       console.log('Response from backend:', res)
+      
+      // Check if response indicates email already exists
+      if (res?.message === 'Email already exists' || res?.message?.toLowerCase().includes('already exists')) {
+        // User is already registered, show alert and redirect to home page
+        toast.warning('You Are registered User, Please Login', {
+          autoClose: 2000
+        })
+        // Navigate to home page after showing the toast
+        setTimeout(() => {
+          onRegister()
+          navigate('/')
+          // Fallback: use window.location if navigate doesn't work
+          if (window.location.pathname !== '/') {
+            window.location.href = '/'
+          }
+        }, 2000)
+        return
+      }
+      
+      // New user registration successful
       localStorage.setItem('sessionid-bella', res.sessionId)
-      onRegister()
       setInstanceToken(res.token)
       setUser(res)
       localStorage.setItem('userdata', JSON.stringify(res))
@@ -105,22 +128,62 @@ const RegisterUser = ({ onRegister }) => {
         await textChat({ sessionId: res.sessionId, message: `My name is ${data.name}` })
       }
       console.log({ res })
+      // Navigate to home page after successful registration
+      onRegister()
+      navigate('/')
     } catch (error) {
       console.log({ error })
-      toast.error(error?.response?.data?.message || error?.message || 'Something went wrong')
+      
+      // Check if error indicates user already exists
+      const errorMessage = error?.response?.data?.message || error?.message || ''
+      const isEmailExists = 
+        errorMessage.toLowerCase().includes('email already exists') ||
+        errorMessage.toLowerCase().includes('user already exists') ||
+        errorMessage.toLowerCase().includes('already registered')
+      
+      if (isEmailExists) {
+        // User is already registered, show alert and redirect to home page
+        toast.warning('You Are registered User, Please Login', {
+          autoClose: 2000
+        })
+        // Navigate to home page after showing the toast
+        setTimeout(() => {
+          onRegister()
+          navigate('/')
+          // Fallback: use window.location if navigate doesn't work
+          if (window.location.pathname !== '/') {
+            window.location.href = '/'
+          }
+        }, 2000)
+      } else {
+        // Other errors
+        toast.error(errorMessage || 'Something went wrong')
+      }
     }
   }
 
   console.log({ errors })
 
+  // Safety check: don't render if onClose is not provided
+  if (!onClose) {
+    return null
+  }
+
   return (
     <>
-      <div className="fixed inset-0 z-10 w-screen h-screen bg-black bg-opacity-30" />
+      <div className="fixed inset-0 z-10 w-screen h-screen bg-black bg-opacity-30" onClick={onClose} />
     <div className="fixed scale-[.85] md:scale-75 2xl:scale-100 inset-0 flex items-center md:items-center justify-center w-screen h-screen z-[100]">
         <BackgroundGradient
           containerClassName={'relative z-20 '}
         className="z-20 p-7 md:p-9 overflow-hidden w-full md:min-w-[30rem] rounded-[22px] bg-gradient-to-br from-black via-black/90 to-black/70"
+        onClick={(e) => e.stopPropagation()}
         >
+          {onClose && (
+            <X
+              onClick={onClose}
+              className="absolute w-6 h-6 p-1 text-white rounded-lg cursor-pointer top-4 right-4 hover:bg-white/20 z-30"
+            />
+          )}
           {/* <h1 className="mb-4 text-3xl font-bold text-center text-white">Welcome to Be-lla!</h1> */}
         <h1 className="mb-4 text-3xl font-bold text-center text-white">
             <span>Welcome to </span>

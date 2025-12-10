@@ -9,7 +9,11 @@ export default defineConfig({
     allowedHosts: [
       'localhost',
       'ec2-3-85-167-193.compute-1.amazonaws.com',
+      'ec2-34-229-10-84.compute-1.amazonaws.com',
+      'ec2-98-94-15-239.compute-1.amazonaws.com',
       '3.85.167.193',
+      '34.229.10.84',
+      '98.94.15.239',
       '.amazonaws.com'  // Allow all amazonaws.com subdomains
     ]
   }

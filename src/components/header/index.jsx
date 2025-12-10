@@ -9,7 +9,7 @@ import { useTour } from "../tour/TourProvider";
 import { Link } from "react-router-dom";
 import SignupModal from "../auth/SignupModal";
 
-const Header = ({ className, isPlaying, isLoading, theme, setTheme }) => {
+const Header = ({ className, isPlaying, isLoading, theme, setTheme, onOpenRegister }) => {
   const [isPreferanceOpen, setIsPreferenceOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isSignupModalOpen, setIsSignupModalOpen] = useState(false);
@@ -96,7 +96,13 @@ const Header = ({ className, isPlaying, isLoading, theme, setTheme }) => {
                 <button
                   onClick={() => {
                     setIsUserMenuOpen(false);
-                    setIsSignupModalOpen(true);
+                    // If onOpenRegister is provided, use it to open the welcome popup
+                    // Otherwise, open the signup modal
+                    if (onOpenRegister) {
+                      onOpenRegister();
+                    } else {
+                      setIsSignupModalOpen(true);
+                    }
                   }}
                   className="flex items-center gap-3 px-4 py-3 text-text hover:bg-primary/20 transition-colors cursor-pointer border-t border-primary/10 w-full text-left"
                 >

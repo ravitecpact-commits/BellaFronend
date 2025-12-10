@@ -6,7 +6,11 @@ const LoginRoute = () => {
   const isAuthenticated = getLocalStorage('userdata')
   const isPremiumUser = isAuthenticated?.user?.isPremium;
 
-  if (isPremiumUser) return <Navigate to="/" replace />
+  // Only redirect premium users, regular users can access login/signup pages
+  // Don't redirect all authenticated users to avoid double redirects
+  if (isPremiumUser) {
+    return <Navigate to="/" replace />
+  }
   return <Outlet />
 }
 

@@ -1,0 +1,127 @@
+================================================================================
+AWS EC2 DEPLOYMENT INSTRUCTIONS
+================================================================================
+
+EC2 Instance: ec2-98-94-15-239.compute-1.amazonaws.com
+Port: 8173
+
+================================================================================
+STEP 1: CONNECT TO EC2 INSTANCE
+================================================================================
+
+From your local machine, connect via SSH:
+  ssh -i your-key.pem ec2-user@ec2-98-94-15-239.compute-1.amazonaws.com
+
+Or use your preferred SSH client.
+
+================================================================================
+STEP 2: UPLOAD PROJECT FILES TO EC2
+================================================================================
+
+Option A: Using SCP (from your local machine):
+  scp -i your-key.pem -r . ec2-user@ec2-98-94-15-239.compute-1.amazonaws.com:/home/ec2-user/bella-frontend
+
+Option B: Using Git (on EC2):
+  cd /home/ec2-user
+  git clone https://github.com/ravitecpact-commits/BellaFronend.git bella-frontend
+  cd bella-frontend
+
+================================================================================
+STEP 3: RUN DEPLOYMENT SCRIPT
+================================================================================
+
+Once files are on EC2, navigate to project directory:
+  cd /home/ec2-user/bella-frontend
+
+Make deployment script executable:
+  chmod +x quick-deploy.sh
+
+Run the deployment script:
+  ./quick-deploy.sh
+
+This script will:
+  ✓ Install Node.js (if not present)
+  ✓ Install all npm dependencies
+  ✓ Build the application
+  ✓ Install serve (static file server)
+  ✓ Start the server on port 8173
+
+================================================================================
+STEP 4: CONFIGURE SECURITY GROUP
+================================================================================
+
+In AWS Console:
+  1. Go to EC2 → Security Groups
+  2. Select your instance's security group
+  3. Add Inbound Rule:
+     - Type: Custom TCP
+     - Port: 8173
+     - Source: 0.0.0.0/0 (or your specific IP)
+
+================================================================================
+STEP 5: ACCESS THE APPLICATION
+================================================================================
+
+Open in browser:
+  http://ec2-98-94-15-239.compute-1.amazonaws.com:8173
+
+================================================================================
+MANUAL DEPLOYMENT (Alternative)
+================================================================================
+
+If the script doesn't work, follow these steps manually:
+
+1. Install Node.js:
+   curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
+   sudo yum install -y nodejs
+   # OR for Ubuntu:
+   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+   sudo apt-get install -y nodejs
+
+2. Navigate to project:
+   cd /home/ec2-user/bella-frontend
+
+3. Install dependencies:
+   npm install
+
+4. Build application:
+   npm run build
+
+5. Install serve:
+   sudo npm install -g serve
+
+6. Start server:
+   nohup serve -s dist -l 8173 --host 0.0.0.0 > /tmp/bella-frontend.log 2>&1 &
+
+7. Check if running:
+   sudo lsof -i :8173
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+Check server status:
+  sudo lsof -i :8173
+
+View logs:
+  tail -f /tmp/bella-frontend.log
+
+Restart server:
+  sudo lsof -ti:8173 | xargs sudo kill -9
+  nohup serve -s dist -l 8173 --host 0.0.0.0 > /tmp/bella-frontend.log 2>&1 &
+
+Check Node.js version:
+  node -v
+  npm -v
+
+================================================================================
+ENVIRONMENT VARIABLES
+================================================================================
+
+If you need to update environment variables:
+  1. Edit .env file (copy from env.frontend)
+  2. Rebuild: npm run build
+  3. Restart server
+
+================================================================================
+

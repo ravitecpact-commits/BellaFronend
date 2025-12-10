@@ -41,7 +41,16 @@ export function renderMarkdown(txt = "") {
 
 
 export function getLocalStorage(key) {
-  return JSON.parse(localStorage.getItem(key));
+  try {
+    const item = localStorage.getItem(key);
+    if (!item || item === 'undefined' || item === 'null') {
+      return null;
+    }
+    return JSON.parse(item);
+  } catch (error) {
+    console.error(`Error parsing localStorage key "${key}":`, error);
+    return null;
+  }
 }
 
 export function hex2RGB(hex){

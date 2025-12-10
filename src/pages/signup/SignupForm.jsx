@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { cn, getLocalStorage } from '../../lib/utils'
-import { axiosInstance } from '../../lib/axios'
+import { axiosInstance, setInstanceToken } from '../../lib/axios'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { useAuth } from '../../AuthContext'
@@ -44,23 +44,69 @@ const SignupForm = () => {
 
   const handleFormSubmit = async (data) => {
     try {
-      // Call the signup API
       setIsLoading(true)
+      
+      // Try to register the user
       const response = await axiosInstance.post('/auth/signup', data)
-      console.log('Signup successful:', response.data)
-      setUser(response.data)
+      console.log('Signup successful:', response)
+      
+      // Handle response - axios interceptor may return data directly or nested
+      const responseData = response?.data || response
+      if (!responseData) {
+        throw new Error('Invalid response from server')
+      }
+      
+      console.log('Signup response data:', responseData)
+      setUser(responseData)
 
       // Store token or user data if required
       const userdata = getLocalStorage('userdata')
       localStorage.setItem(
         'userdata',
-        JSON.stringify(userdata ? { ...userdata, user: { ...userdata.user, isPremium: true } } : response.data),
+        JSON.stringify(userdata ? { ...userdata, user: { ...userdata.user, isPremium: true } } : responseData),
       )
-      if (response.data.sessionId) localStorage.setItem('sessionid-bella', response.data.sessionId)
+      
+      // Check for sessionId in different possible locations
+      const sessionId = responseData?.sessionId || responseData?.user?.sessionId || responseData?.data?.sessionId
+      if (sessionId) {
+        localStorage.setItem('sessionid-bella', sessionId)
+      }
+      
+      // Check for token in different possible locations
+      const token = responseData?.token || responseData?.data?.token
+      if (token) {
+        setInstanceToken(token)
+      }
+      
+      toast.success('Registration successful!')
       navigate('/')
     } catch (error) {
       console.error('Signup failed:', error.response?.data || error.message)
-      toast.error(error.response?.data?.message || error.message || 'Signup failed')
+      
+      // Check if user already exists (email already registered)
+      const errorMessage = error.response?.data?.message || error.message || ''
+      const isEmailExists = 
+        errorMessage.toLowerCase().includes('email already exists') ||
+        errorMessage.toLowerCase().includes('user already exists') ||
+        errorMessage.toLowerCase().includes('already registered')
+      
+      if (isEmailExists) {
+        // User is already registered, show alert and redirect to home page
+        toast.warning('You Are registered User, Please Login', {
+          autoClose: 2000
+        })
+        // Navigate to home page after showing the toast
+        setTimeout(() => {
+          navigate('/')
+          // Fallback: use window.location if navigate doesn't work
+          if (window.location.pathname !== '/') {
+            window.location.href = '/'
+          }
+        }, 2000)
+      } else {
+        // Other errors
+        toast.error(errorMessage || 'Signup failed')
+      }
     } finally {
       setIsLoading(false)
     }

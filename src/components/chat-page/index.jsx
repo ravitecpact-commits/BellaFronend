@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from 're
 import Background from './background'
 import { themes, personas, categories } from '../../lib/constants'
 import Header from '../header'
-import { updateTailwindColors } from '../../lib/utils'
+import { updateTailwindColors, getLocalStorage } from '../../lib/utils'
 import { useMutation, useQuery, useQueryClient } from 'react-query'
 import { axiosInstance, setInstanceToken } from '../../lib/axios'
 import Chats from '../chats'
@@ -44,6 +44,8 @@ const ChatPage = ({ isPremiumUser = false }) => {
 
   const [isVerifiedUser, setIsVerifiedUser] = useState('false')
   const [token, setToken] = useState(null)
+  // Initialize showRegisterPopup to false - only show when user clicks register button
+  const [showRegisterPopup, setShowRegisterPopup] = useState(false)
   
   // Persona state
   const savedPersona = localStorage.getItem('selected-persona')
@@ -130,12 +132,15 @@ const ChatPage = ({ isPremiumUser = false }) => {
           setToken(token)
           setInstanceToken(token)
           setUser(userdata)
+          setShowRegisterPopup(false) // Hide popup if user is verified
         } else {
           if (isPremiumUser) {
             navigate('/login')
             return
           }
           setIsVerifiedUser(false)
+          // Don't show popup automatically on initial load
+          setShowRegisterPopup(false)
         }
       } catch (error) {
         console.error('Error parsing userdata from localStorage:', error)
@@ -146,6 +151,8 @@ const ChatPage = ({ isPremiumUser = false }) => {
           return
         }
         setIsVerifiedUser(false)
+        // Don't show popup automatically on initial load
+        setShowRegisterPopup(false)
       }
     } else {
       if (isPremiumUser) {
@@ -153,6 +160,8 @@ const ChatPage = ({ isPremiumUser = false }) => {
         return
       }
       setIsVerifiedUser(false)
+      // Don't show popup automatically on initial load
+      setShowRegisterPopup(false)
     }
     const theme = localStorage.getItem('user-theme')
     if (!theme) localStorage.setItem('user-theme', 'living-room')
@@ -160,6 +169,9 @@ const ChatPage = ({ isPremiumUser = false }) => {
 
   const handleOnRegister = () => {
     setIsVerifiedUser(true)
+    setShowRegisterPopup(false)
+    // Navigate to home page for registered users
+    navigate('/')
     // setAudioFile("/bella/Welcome-audio.mp3");
   }
 
@@ -208,12 +220,49 @@ const ChatPage = ({ isPremiumUser = false }) => {
     if (selectedPersona) localStorage.setItem('selected-persona', selectedPersona.id)
   }, [selectedPersona])
 
+  // Hide register popup when user becomes verified
+  useEffect(() => {
+    if (isVerifiedUser === true) {
+      // User is verified, hide popup
+      setShowRegisterPopup(false)
+    }
+    // Don't automatically show popup - only show when user clicks register button
+  }, [isVerifiedUser])
+
   const handlePersonaSelect = (persona) => {
     setSelectedPersona(persona)
     setShowPersonaSelector(false)
   }
 
   const handleChatNow = (persona) => {
+    // Check if user exists in localStorage (most reliable check)
+    const userdataString = localStorage.getItem('userdata')
+    
+    // If userdata exists in localStorage, allow chat to open
+    // This is the most reliable way to check since localStorage persists
+    if (userdataString) {
+      try {
+        const userData = JSON.parse(userdataString)
+        // If we can parse it and it's not empty, user is logged in
+        if (userData && typeof userData === 'object') {
+          console.log('User found in localStorage, opening chat window')
+          setChatWindowPersona(persona)
+          setChatWindowOpen(true)
+          setSelectedPersona(persona)
+          return
+        }
+      } catch (error) {
+        console.error('Error parsing userdata:', error)
+        // If parsing fails, clear invalid data
+        localStorage.removeItem('userdata')
+      }
+    }
+    
+    // If user is not found, still open chat window (disable login redirection)
+    // User can still use the chat, but may need to register/login for full functionality
+    console.log('No valid user data found, but opening chat window anyway')
+    console.log('Userdata string:', userdataString)
+    console.log('Context user:', user)
     setChatWindowPersona(persona)
     setChatWindowOpen(true)
     setSelectedPersona(persona)
@@ -250,7 +299,13 @@ const ChatPage = ({ isPremiumUser = false }) => {
       {isVerifiedUser === true && <img src="https://spiffy.gotrackier.com/pixel?adid=67e64e444da2ca502a107d9e"></img>}
       
       <audio ref={audioRef} src={audioFile} autoPlay />
-      <Header isPlaying={isPlaying} isLoading={isChatLoading} theme={theme} setTheme={setTheme} />
+      <Header 
+        isPlaying={isPlaying} 
+        isLoading={isChatLoading} 
+        theme={theme} 
+        setTheme={setTheme}
+        onOpenRegister={() => setShowRegisterPopup(true)}
+      />
       <Background theme={theme} gradient={theme.gradient} className={'fixed inset-0 w-screen h-[100dvh] -z-10'} />
       
       {/* Category Navigation Bar - HiAstro Style */}
@@ -370,12 +425,11 @@ const ChatPage = ({ isPremiumUser = false }) => {
           onClose={handleCompleteTour}
         />
       )}
-      {!isPremiumUser && (
-        <>
-          {isVerifiedUser === 'false'
-            ? null
-            : !isLoading && !isVerifiedUser && <RegisterUser onRegister={handleOnRegister} />}
-        </>
+      {!isPremiumUser && showRegisterPopup && !isLoading && isVerifiedUser !== true && (
+        <RegisterUser 
+          onRegister={handleOnRegister} 
+          onClose={() => setShowRegisterPopup(false)}
+        />
       )}
 
       {/* Persona Chat Window - Bottom Right Corner */}

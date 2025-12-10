@@ -25,9 +25,14 @@ import LoginRoute from './routes/LoginRoute'
 
 
 function App() {
-  const {isPremiumUser, setIsPremiumUser} = useAuth(false)
+  const {isPremiumUser, setIsPremiumUser, user} = useAuth()
+  // Disable disclaimer popup on initial page - set to accepted by default
   const [isDisClaimerAccepted, setIsDisClaimerAccepted] = useState(
-    () => getLocalStorage('disclaimer-accepted') ?? false,
+    () => {
+      // Always accept disclaimer on initial page load (disable popup)
+      localStorage.setItem('disclaimer-accepted', 'true')
+      return true
+    },
   )
   const [isCookieConsent, setIsCookieConsent] = useState(() => localStorage.getItem('cookie-consent') ?? false)
 
@@ -37,11 +42,11 @@ function App() {
 
   const handleDisclaimerAccept = () => {
     setIsDisClaimerAccepted(true)
-    localStorage.setItem('disclaimer-accepted', true)
+    localStorage.setItem('disclaimer-accepted', 'true')
   }
 
   const handleCookieConsent = () => {
-    localStorage.setItem('cookie-consent', true)
+    localStorage.setItem('cookie-consent', 'true')
     setIsCookieConsent(true)
   }
 
@@ -50,7 +55,14 @@ function App() {
     if(premiumUser) {
       setIsPremiumUser(premiumUser);
     }
-  }, [])
+    
+    // If user is logged in (from context or localStorage), ensure disclaimer is accepted
+    const userdata = user || getLocalStorage('userdata')
+    if (userdata && !isDisClaimerAccepted) {
+      setIsDisClaimerAccepted(true)
+      localStorage.setItem('disclaimer-accepted', 'true')
+    }
+  }, [user, isDisClaimerAccepted])
 
   return isDisClaimerAccepted ? (
     <>
